@@ -5,5 +5,5 @@
 ## Team Members
 - Arnav Bishoyi
 - Aaron Varghese
-- Aswin
+- Ashwin Priyadarshi
 - Raju
