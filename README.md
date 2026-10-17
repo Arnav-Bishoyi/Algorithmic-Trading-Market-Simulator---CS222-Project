@@ -6,4 +6,4 @@
 - Arnav Bishoyi
 - Aaron Varghese
 - Ashwin Priyadarshi
-- Raju
+- Raju Arisetty
