@@ -1,0 +1,18 @@
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+
+# build: builds the container from the Dockerfile in ./frontend.
+#
+# ports: connects port 5173 on device (left) to port 5173 in
+# the container (right), so http://localhost:5173 reaches the app.
+#
+# volumes: links the local frontend folder into the container so
+# code edits show up live. The second entry keeps the container's
+# own node_modules from being replaced.
