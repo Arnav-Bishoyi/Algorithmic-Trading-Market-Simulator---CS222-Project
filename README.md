@@ -3,7 +3,7 @@
 # Interactive Stock Exchange and Algorithmic Trading Simulator
 
 ## Team Members
-- Arnav Bishoyi
+- Arnav Bishoyi, netid: bishoyi2
 - Aaron Varghese
 - Ashwin Priyadarshi
 - Raju Arisetty
