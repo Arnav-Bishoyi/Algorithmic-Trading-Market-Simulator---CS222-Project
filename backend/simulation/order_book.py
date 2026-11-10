@@ -8,10 +8,33 @@ from simulation.order import Order, Side, Trade
 
 # Holds the current state of the market in this instant (which orders are waiting to trade at what price in what order)
 class OrderBook:
+    """
+    A limit order book that matches orders by price-time priority.
+
+    The book stores only the current state of the market: the orders that
+    are waiting to trade. Trades are returned to the caller, not stored.
+
+    Example (shorthand: #id SIDE quantity @ price):
+
+        bids = {
+            99:  deque([#2 BUY 5 @ 99]),
+            100: deque([#1 BUY 10 @ 100, #5 BUY 4 @ 100]),
+        }
+        asks = {
+            101: deque([#3 SELL 10 @ 101, #6 SELL 7 @ 101]),
+            102: deque([#4 SELL 5 @ 102]),
+        }
+
+    - Prices are kept sorted. Best bid = highest bid price (100),
+      best ask = lowest ask price (101).
+    - Orders at the same price wait in a line, oldest first:
+      #1 arrived before #5, so #1 fills first at price 100.
+    """
+
     def __init__(self) -> None:
+        # Enforces price-time priority
         self.bids = SortedDict()  # price -> deque of resting buy orders
         self.asks = SortedDict()  # price -> deque of resting sell orders
-        # Enforces price-time priority
 
         self.orders: Dict[int, Order] = {}  # maps order_id to its order for fast lookup
 
@@ -58,8 +81,8 @@ class OrderBook:
 
     def _crosses(self, order: Order, best_price: float) -> bool: # Check if the incoming order would trade at the best resting price
         if order.side == Side.BUY:
-            return best_price <= order.price # Buy would trade if greater than best ask price
-        return best_price >= order.price
+            return best_price <= order.price # Buy would trade if greater than or equal to best ask price
+        return best_price >= order.price # Sell would trade if less than or equal to best bid price
 
     def _match(self, order: Order) -> List[Trade]:
         trades = []
