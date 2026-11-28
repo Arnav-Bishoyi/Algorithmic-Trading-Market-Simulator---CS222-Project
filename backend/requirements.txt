@@ -1,0 +1,11 @@
+# Simulation engine
+numpy
+sortedcontainers
+
+# API
+fastapi
+uvicorn[standard]
+httpx
+
+# Testing
+pytest
