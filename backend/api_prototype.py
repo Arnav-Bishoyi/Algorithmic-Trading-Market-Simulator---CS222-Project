@@ -1,17 +1,24 @@
+from threading import Lock
+from typing import Literal
+
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
-from typing import Literal
+
+from simulation.order import Order as SimulationOrder, Side
+from simulation.order_book import OrderBook
 
 app = FastAPI(title="Stock Exchange API Prototype")
 
 
 class Order(BaseModel):
     side: Literal["buy", "sell"]
-    price: float = Field(gt=0)
+    price: float = Field(gt=0, allow_inf_nan=False)
     quantity: int = Field(gt=0)
 
 
 orders = []
+order_book = OrderBook()
+order_lock = Lock()
 
 
 @app.get("/")
@@ -22,8 +29,18 @@ def home():
 @app.post("/orders")
 def submit_order(order: Order):
     order_data = order.model_dump()
-    order_data["id"] = len(orders) + 1
-    orders.append(order_data)
+    with order_lock:
+        order_data["id"] = len(orders) + 1
+        # The API has no trader identity or simulation clock yet.
+        order_book.add_order(SimulationOrder(
+            order_id=order_data["id"],
+            trader_id=0,
+            side=Side(order.side),
+            price=order.price,
+            quantity=order.quantity,
+            timestamp=0,
+        ))
+        orders.append(order_data)
 
     return {
         "message": "Order submitted successfully",
@@ -33,4 +50,5 @@ def submit_order(order: Order):
 
 @app.get("/orders")
 def get_orders():
-    return {"orders": orders}
+    with order_lock:
+        return {"orders": orders.copy()}
