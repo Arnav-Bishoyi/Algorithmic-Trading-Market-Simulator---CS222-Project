@@ -21,8 +21,12 @@ class Agent:
     def __init__(self, trader_id: int) -> None:
         self.trader_id = trader_id
 
+    def cancels(self, book: OrderBook) -> List[int]:
+        """IDs of this agent's resting orders it wants to cancel. Default: none."""
+        return []
+
     def decide(self, step: int, book: OrderBook, reference_price: float,
-               rng: np.random.Generator) -> List[OrderRequest]:
+               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
         raise NotImplementedError
 
 
@@ -33,18 +37,54 @@ class NoiseTrader(Agent):
                  price_spread: float = 0.5, max_quantity: int = 10,
                  tick: float = 0.01) -> None:
         super().__init__(trader_id)
-        self.trade_prob = trade_prob      # chance of acting on a given step
-        self.price_spread = price_spread  # how far from the reference price orders land
+        self.trade_prob = trade_prob
+        self.price_spread = price_spread
         self.max_quantity = max_quantity
-        self.tick = tick                  # smallest allowed price increment
+        self.tick = tick
 
     def decide(self, step: int, book: OrderBook, reference_price: float,
-               rng: np.random.Generator) -> List[OrderRequest]:
+               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
         if rng.random() > self.trade_prob:
-            return []  # sit this step out
+            return []
 
         side = Side.BUY if rng.random() < 0.5 else Side.SELL
         price = round(reference_price + rng.normal(0, self.price_spread), 2)
-        price = max(price, self.tick)  # prices must stay positive
+        price = max(price, self.tick)
         quantity = int(rng.integers(1, self.max_quantity + 1))
         return [OrderRequest(side=side, price=price, quantity=quantity)]
+
+
+class MarketMaker(Agent):
+    """Always quotes a bid and an ask around the reference price.
+
+    Each step it cancels its old quotes and posts fresh ones. When it holds
+    too many shares (inventory > 0) it shifts both quotes down so it is more
+    likely to sell; when it is short it shifts them up.
+    """
+
+    def __init__(self, trader_id: int, half_spread: float = 0.1,
+                 quantity: int = 5, skew: float = 0.01,
+                 tick: float = 0.01) -> None:
+        super().__init__(trader_id)
+        self.half_spread = half_spread  # distance of each quote from the reference
+        self.quantity = quantity        # size of each quote
+
+        # ex: if agent has bought up a lot of shares, it doesn't want to keep buying, since if price drops it loses more money (so shifts its quotes down to sell more and buy less) and vice versa for shorting
+        # goal is to earn the spread not to speculate price direction
+        self.skew = skew                
+        self.tick = tick
+
+    def cancels(self, book: OrderBook) -> List[int]:
+        return [oid for oid, o in book.orders.items() if o.trader_id == self.trader_id]
+
+    def decide(self, step: int, book: OrderBook, reference_price: float,
+               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
+        center = reference_price - self.skew * inventory
+        bid = round(center - self.half_spread, 2)
+        ask = round(center + self.half_spread, 2)
+        bid = max(bid, self.tick)
+        ask = max(ask, round(bid + self.tick, 2))  # ask must stay above bid
+        return [
+            OrderRequest(side=Side.BUY, price=bid, quantity=self.quantity),
+            OrderRequest(side=Side.SELL, price=ask, quantity=self.quantity),
+        ]

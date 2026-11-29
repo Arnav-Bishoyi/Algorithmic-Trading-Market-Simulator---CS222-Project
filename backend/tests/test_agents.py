@@ -1,6 +1,7 @@
 import numpy as np
 
-from simulation.agents import NoiseTrader
+from simulation.agents import MarketMaker, NoiseTrader
+from simulation.order import Order, Side
 from simulation.order_book import OrderBook
 
 
@@ -29,3 +30,42 @@ def test_same_seed_gives_same_orders():
     assert orders_a == orders_b
 
 
+# ----- Market maker -----
+
+def test_market_maker_quotes_both_sides_around_reference():
+    mm = MarketMaker(trader_id=1, half_spread=0.1, quantity=5)
+    bid, ask = mm.decide(0, OrderBook(), 100.0, np.random.default_rng(0))
+    assert bid.side == Side.BUY and ask.side == Side.SELL
+    assert bid.price == 99.9 and ask.price == 100.1
+    assert bid.quantity == ask.quantity == 5
+
+
+def test_market_maker_shifts_quotes_down_when_long():
+    mm = MarketMaker(trader_id=1, half_spread=0.1, skew=0.01)
+    rng = np.random.default_rng(0)
+    flat = mm.decide(0, OrderBook(), 100.0, rng, inventory=0)
+    long = mm.decide(0, OrderBook(), 100.0, rng, inventory=20)
+    assert long[0].price < flat[0].price
+    assert long[1].price < flat[1].price
+
+
+def test_market_maker_shifts_quotes_up_when_short():
+    mm = MarketMaker(trader_id=1, half_spread=0.1, skew=0.01)
+    rng = np.random.default_rng(0)
+    flat = mm.decide(0, OrderBook(), 100.0, rng, inventory=0)
+    short = mm.decide(0, OrderBook(), 100.0, rng, inventory=-20)
+    assert short[0].price > flat[0].price
+
+
+def test_market_maker_ask_always_above_bid():
+    mm = MarketMaker(trader_id=1, half_spread=0.0)
+    bid, ask = mm.decide(0, OrderBook(), 100.0, np.random.default_rng(0))
+    assert ask.price > bid.price
+
+
+def test_market_maker_cancels_only_its_own_orders():
+    book = OrderBook()
+    book.add_order(Order(1, trader_id=1, side=Side.BUY, price=99.0, quantity=5, timestamp=0))
+    book.add_order(Order(2, trader_id=2, side=Side.BUY, price=98.0, quantity=5, timestamp=0))
+    mm = MarketMaker(trader_id=1)
+    assert mm.cancels(book) == [1]
