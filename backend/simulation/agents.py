@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import List
+from typing import List, Sequence
 
 import numpy as np
 
@@ -26,7 +26,8 @@ class Agent:
         return []
 
     def decide(self, step: int, book: OrderBook, reference_price: float,
-               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
+               rng: np.random.Generator, inventory: int = 0,
+               price_history: Sequence[float] = ()) -> List[OrderRequest]:
         raise NotImplementedError
 
 
@@ -43,7 +44,8 @@ class NoiseTrader(Agent):
         self.tick = tick
 
     def decide(self, step: int, book: OrderBook, reference_price: float,
-               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
+               rng: np.random.Generator, inventory: int = 0,
+               price_history: Sequence[float] = ()) -> List[OrderRequest]:
         if rng.random() > self.trade_prob:
             return []
 
@@ -78,7 +80,8 @@ class MarketMaker(Agent):
         return [oid for oid, o in book.orders.items() if o.trader_id == self.trader_id]
 
     def decide(self, step: int, book: OrderBook, reference_price: float,
-               rng: np.random.Generator, inventory: int = 0) -> List[OrderRequest]:
+               rng: np.random.Generator, inventory: int = 0,
+               price_history: Sequence[float] = ()) -> List[OrderRequest]:
         center = reference_price - self.skew * inventory
         bid = round(center - self.half_spread, 2)
         ask = round(center + self.half_spread, 2)
@@ -88,3 +91,42 @@ class MarketMaker(Agent):
             OrderRequest(side=Side.BUY, price=bid, quantity=self.quantity),
             OrderRequest(side=Side.SELL, price=ask, quantity=self.quantity),
         ]
+
+
+class MomentumTrader(Agent):
+    """Trend follower: buys after the price has risen, sells after it has fallen.
+
+    It compares the latest price with the price `lookback` steps ago. If the
+    change is bigger than `threshold` (as a fraction, 0.002 = 0.2%) it trades
+    in that direction. Its orders are priced slightly through the reference
+    price (`aggression`), so they fill right away instead of waiting.
+    """
+
+    def __init__(self, trader_id: int, lookback: int = 5, threshold: float = 0.002,
+                 aggression: float = 0.2, max_quantity: int = 10,
+                 tick: float = 0.01) -> None:
+        super().__init__(trader_id)
+        self.lookback = lookback
+        self.threshold = threshold
+        self.aggression = aggression
+        self.max_quantity = max_quantity
+        self.tick = tick
+
+    def decide(self, step: int, book: OrderBook, reference_price: float,
+               rng: np.random.Generator, inventory: int = 0,
+               price_history: Sequence[float] = ()) -> List[OrderRequest]:
+        if len(price_history) <= self.lookback:
+            return []  # not enough history yet
+
+        past = price_history[-1 - self.lookback] # lookback steps ago price
+        recent_return = (price_history[-1] - past) / past
+        if recent_return > self.threshold:
+            side, price = Side.BUY, reference_price + self.aggression
+        elif recent_return < -self.threshold:
+            side, price = Side.SELL, reference_price - self.aggression
+        else:
+            return []  # no clear trend
+
+        price = max(round(price, 2), self.tick)
+        quantity = int(rng.integers(1, self.max_quantity + 1))
+        return [OrderRequest(side=side, price=price, quantity=quantity)]

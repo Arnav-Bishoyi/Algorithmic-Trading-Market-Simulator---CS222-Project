@@ -1,6 +1,6 @@
 import numpy as np
 
-from simulation.agents import MarketMaker, NoiseTrader
+from simulation.agents import MarketMaker, MomentumTrader, NoiseTrader
 from simulation.order import Order, Side
 from simulation.order_book import OrderBook
 
@@ -69,3 +69,33 @@ def test_market_maker_cancels_only_its_own_orders():
     book.add_order(Order(2, trader_id=2, side=Side.BUY, price=98.0, quantity=5, timestamp=0))
     mm = MarketMaker(trader_id=1)
     assert mm.cancels(book) == [1]
+
+
+# ----- Momentum trader -----
+
+def momentum_decide(history, **kwargs):
+    trader = MomentumTrader(trader_id=1, lookback=3, threshold=0.01, **kwargs)
+    return trader.decide(0, OrderBook(), 100.0, np.random.default_rng(0),
+                         price_history=history)
+
+
+def test_momentum_trader_buys_after_a_rise():
+    orders = momentum_decide([100, 101, 102, 103])  # +3% over 3 steps
+    assert len(orders) == 1
+    assert orders[0].side == Side.BUY
+    assert orders[0].price > 100.0  # priced through the reference so it fills
+
+
+def test_momentum_trader_sells_after_a_fall():
+    orders = momentum_decide([103, 102, 101, 100])
+    assert len(orders) == 1
+    assert orders[0].side == Side.SELL
+    assert orders[0].price < 100.0
+
+
+def test_momentum_trader_does_nothing_when_price_is_flat():
+    assert momentum_decide([100, 100.1, 100, 100.1]) == []
+
+
+def test_momentum_trader_waits_for_enough_history():
+    assert momentum_decide([100, 105]) == []

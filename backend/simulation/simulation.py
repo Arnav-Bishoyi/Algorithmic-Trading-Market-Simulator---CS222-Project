@@ -4,7 +4,7 @@ from typing import Deque, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from simulation.agents import Agent, MarketMaker, NoiseTrader
+from simulation.agents import Agent, MarketMaker, MomentumTrader, NoiseTrader
 from simulation.order import Order, Trade
 from simulation.order_book import OrderBook
 
@@ -16,6 +16,8 @@ class SimulationConfig:
     initial_price: float = 100.0
     num_noise_traders: int = 20
     num_market_makers: int = 0
+    num_momentum_traders: int = 0
+    anchor_strength: float = 0.05  # 0 = follow the market fully; higher = pulled toward initial_price
     order_ttl: int = 20  # resting orders older than this many steps are cancelled
 
 
@@ -58,6 +60,7 @@ class Simulation:
         self.expiry_queue: Deque[Tuple[int, int]] = deque()  # (expire_step, order_id)
         self.next_order_id = 1
         self.last_price = config.initial_price
+        self.price_history: List[float] = [config.initial_price]  # one price per step
         self.trades: List[Trade] = []
         self.history: List[StepStats] = []
 
@@ -70,6 +73,9 @@ class Simulation:
         for _ in range(self.config.num_market_makers):
             agents.append(MarketMaker(trader_id=next_id))
             next_id += 1
+        for _ in range(self.config.num_momentum_traders):
+            agents.append(MomentumTrader(trader_id=next_id))
+            next_id += 1
         return agents
 
     def run(self) -> SimulationResult:
@@ -79,7 +85,9 @@ class Simulation:
 
     def _reference_price(self) -> float:
         mid = self.book.mid_price()
-        return mid if mid is not None else self.last_price
+        market = mid if mid is not None else self.last_price
+        a = self.config.anchor_strength
+        return (1 - a) * market + a * self.config.initial_price
 
     def _expire_old_orders(self, step: int) -> None:
         """Cancel resting orders whose lifetime is over (no-op if already filled)."""
@@ -92,7 +100,6 @@ class Simulation:
         reference = self._reference_price()
         volume = 0
 
-        # Shuffle the turn order each step so no agent always goes first
         for idx in self.rng.permutation(len(self.agents)):
             agent = self.agents[idx]
 
@@ -100,7 +107,8 @@ class Simulation:
                 self.book.cancel_order(order_id)
 
             requests = agent.decide(step, self.book, reference, self.rng,
-                                    inventory=self.ledgers[agent.trader_id].inventory)
+                                    inventory=self.ledgers[agent.trader_id].inventory,
+                                    price_history=self.price_history)
 
             for req in requests:
                 order = Order(
@@ -119,6 +127,7 @@ class Simulation:
                     self._record_trade(trade)
                     volume += trade.quantity
 
+        self.price_history.append(self.last_price)
         self.history.append(StepStats(
             step=step,
             price=self.last_price,
