@@ -130,3 +130,45 @@ class MomentumTrader(Agent):
         price = max(round(price, 2), self.tick)
         quantity = int(rng.integers(1, self.max_quantity + 1))
         return [OrderRequest(side=side, price=price, quantity=quantity)]
+
+
+class ValueTrader(Agent):
+    """Trades toward a fair value: buys when the price is below it, sells when above.
+
+    If the reference price is more than `threshold` (as a fraction) away from
+    `fair_value`, it trades back toward fair value. The further the price has
+    drifted, the bigger its orders get (up to `max_size_multiplier` times the
+    normal size), so it pushes back harder against runaway trends. Its orders
+    are priced slightly through the reference price (`aggression`) so they fill
+    right away.
+    """
+
+    def __init__(self, trader_id: int, fair_value: float = 100.0,
+                 threshold: float = 0.002, aggression: float = 0.2,
+                 max_quantity: int = 10, size_scale: float = 0.01,
+                 max_size_multiplier: float = 6.0, tick: float = 0.01) -> None:
+        super().__init__(trader_id)
+        self.fair_value = fair_value
+        self.threshold = threshold
+        self.aggression = aggression
+        self.max_quantity = max_quantity # largest "base" order size (before scaling up for mispricing)
+        self.size_scale = size_scale                  # each size_scale of mispricing adds 1x to the size
+        self.max_size_multiplier = max_size_multiplier
+        self.tick = tick
+
+    def decide(self, step: int, book: OrderBook, reference_price: float,
+               rng: np.random.Generator, inventory: int = 0,
+               price_history: Sequence[float] = ()) -> List[OrderRequest]:
+        gap = (self.fair_value - reference_price) / self.fair_value # positive when fair value is above reference price (cheap and buy), negative when fair value is below reference price (expensive and sell)
+        if gap > self.threshold:  # price is below fair value: cheap, so buy
+            side, price = Side.BUY, reference_price + self.aggression
+        elif gap < -self.threshold:  # price is above fair value: expensive, so sell
+            side, price = Side.SELL, reference_price - self.aggression
+        else:
+            return []  # close enough to fair value
+
+        multiplier = min(self.max_size_multiplier, 1 + abs(gap) / self.size_scale)
+        base = int(rng.integers(1, self.max_quantity + 1))
+        quantity = max(1, int(base * multiplier))
+        price = max(round(price, 2), self.tick)
+        return [OrderRequest(side=side, price=price, quantity=quantity)]

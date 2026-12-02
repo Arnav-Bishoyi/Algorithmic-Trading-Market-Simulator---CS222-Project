@@ -1,6 +1,6 @@
 import numpy as np
 
-from simulation.agents import MarketMaker, MomentumTrader, NoiseTrader
+from simulation.agents import MarketMaker, MomentumTrader, NoiseTrader, ValueTrader
 from simulation.order import Order, Side
 from simulation.order_book import OrderBook
 
@@ -99,3 +99,34 @@ def test_momentum_trader_does_nothing_when_price_is_flat():
 
 def test_momentum_trader_waits_for_enough_history():
     assert momentum_decide([100, 105]) == []
+
+
+# ----- Value trader -----
+
+def value_decide(reference_price, seed=0, **kwargs):
+    trader = ValueTrader(trader_id=1, fair_value=100.0, threshold=0.01, **kwargs)
+    return trader.decide(0, OrderBook(), reference_price, np.random.default_rng(seed))
+
+
+def test_value_trader_buys_when_price_is_below_fair_value():
+    orders = value_decide(95.0)
+    assert len(orders) == 1
+    assert orders[0].side == Side.BUY
+    assert orders[0].price > 95.0  # priced through the reference so it fills
+
+
+def test_value_trader_sells_when_price_is_above_fair_value():
+    orders = value_decide(105.0)
+    assert len(orders) == 1
+    assert orders[0].side == Side.SELL
+    assert orders[0].price < 105.0
+
+
+def test_value_trader_does_nothing_near_fair_value():
+    assert value_decide(100.5) == []  # only 0.5% away, inside the 1% threshold
+
+
+def test_value_trader_trades_bigger_when_price_is_further_from_fair_value():
+    small = value_decide(98.0, seed=3)[0].quantity   # 2% below fair value
+    large = value_decide(90.0, seed=3)[0].quantity   # 10% below fair value
+    assert large > small

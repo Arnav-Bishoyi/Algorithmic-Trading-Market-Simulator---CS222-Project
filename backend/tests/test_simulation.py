@@ -3,9 +3,10 @@ import statistics
 from simulation.simulation import Simulation, SimulationConfig
 
 
-def run(seed=0, steps=200, market_makers=0, momentum=0):
+def run(seed=0, steps=200, market_makers=0, momentum=0, value=0, anchor_strength=0.05):
     config = SimulationConfig(num_steps=steps, seed=seed, num_market_makers=market_makers,
-                              num_momentum_traders=momentum)
+                              num_momentum_traders=momentum, num_value_traders=value,
+                              anchor_strength=anchor_strength)
     return Simulation(config).run()
 
 
@@ -133,3 +134,43 @@ def test_more_momentum_traders_means_more_trending():
     calm = mean_over_seeds(3, trend, momentum=0)
     trending = mean_over_seeds(3, trend, momentum=10)
     assert trending > calm
+
+
+# ----- Value traders -----
+# These tests turn the global anchor OFF (anchor_strength=0), so any stability
+# comes from the value traders themselves.
+
+def test_value_traders_conserve_money_and_shares():
+    ledgers = run(market_makers=3, momentum=5, value=3).ledgers.values()
+    assert abs(sum(l.cash for l in ledgers)) < 1e-6
+    assert sum(l.inventory for l in ledgers) == 0
+
+
+def test_without_stabilizers_trend_followers_can_run_away():
+    # Evidence that the problem is real: no anchor and no value traders.
+    ranges = []
+    for seed in SEEDS:
+        result = run(seed=seed, steps=300, market_makers=3, momentum=10, anchor_strength=0.0)
+        prices = [s.price for s in result.history]
+        ranges.append(max(prices) - min(prices))
+    assert max(ranges) > 50
+
+
+def test_value_traders_keep_the_price_sane_without_the_anchor():
+    for seed in SEEDS:
+        result = run(seed=seed, steps=300, market_makers=3, momentum=10, value=5,
+                     anchor_strength=0.0)
+        assert all(50 < s.price < 150 for s in result.history)
+
+
+def test_more_value_traders_keep_price_closer_to_fair_value():
+    def distance_from_start(result):
+        return statistics.mean(abs(s.price - 100.0) for s in result.history)
+
+    def mean_distance(value):
+        return statistics.mean(
+            distance_from_start(run(seed=s, steps=300, market_makers=3, momentum=10,
+                                    value=value, anchor_strength=0.0))
+            for s in SEEDS)
+
+    assert mean_distance(5) < mean_distance(0)

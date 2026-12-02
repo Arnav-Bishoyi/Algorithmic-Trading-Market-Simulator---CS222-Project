@@ -4,7 +4,7 @@ from typing import Deque, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from simulation.agents import Agent, MarketMaker, MomentumTrader, NoiseTrader
+from simulation.agents import Agent, MarketMaker, MomentumTrader, NoiseTrader, ValueTrader
 from simulation.order import Order, Trade
 from simulation.order_book import OrderBook
 
@@ -17,6 +17,7 @@ class SimulationConfig:
     num_noise_traders: int = 20
     num_market_makers: int = 0
     num_momentum_traders: int = 0
+    num_value_traders: int = 0
     anchor_strength: float = 0.05  # 0 = follow the market fully; higher = pulled toward initial_price
     order_ttl: int = 20  # resting orders older than this many steps are cancelled
 
@@ -75,6 +76,10 @@ class Simulation:
             next_id += 1
         for _ in range(self.config.num_momentum_traders):
             agents.append(MomentumTrader(trader_id=next_id))
+            next_id += 1
+        for _ in range(self.config.num_value_traders):
+            agents.append(ValueTrader(trader_id=next_id,
+                              fair_value=self.config.initial_price))
             next_id += 1
         return agents
 
