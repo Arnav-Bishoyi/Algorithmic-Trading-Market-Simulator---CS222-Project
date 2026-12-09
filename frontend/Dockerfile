@@ -5,7 +5,7 @@ WORKDIR /app
 # Copy only the dependency list first, so Docker can cache the install step
 # and skip re-downloading libraries when only the source code changes
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
 
 # Document that the dev server listens on port 5173
