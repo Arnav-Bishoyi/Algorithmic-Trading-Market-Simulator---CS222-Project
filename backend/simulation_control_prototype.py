@@ -1,57 +1,159 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+from typing import Literal
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field, model_validator
 
-app = FastAPI(title="Simulation Control API Prototype")
+from simulation.simulation import Simulation, SimulationConfig, SimulationResult
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/simulation", tags=["simulation"])
+STEP_INTERVAL_SECONDS = 0.05
+SimulationState = Literal["stopped", "running", "paused", "completed", "failed"]
 
 
-class SimulationConfig(BaseModel):
-    trader_count: int = Field(gt=0, le=100)
+class SimulationStartRequest(BaseModel):
+    trader_count: int = Field(gt=0, le=100, description="Total traders. Any slots left after the specified counts go to noise traders.",)
     seed: int = Field(default=0, ge=0)
+    num_steps: int = Field(default=200, gt=0, le=1000)
+    num_market_makers: int = Field(default=0, ge=0, le=100)
+    num_momentum_traders: int = Field(default=0, ge=0, le=100)
+    num_value_traders: int = Field(default=0, ge=0, le=100)
+
+    def specified_traders(self) -> int:
+        return self.num_market_makers + self.num_momentum_traders + self.num_value_traders
+
+    @model_validator(mode="after")
+    def check_trader_counts(self):
+        if self.specified_traders() > self.trader_count:
+            raise ValueError("Specified agent counts must fit within trader_count")
+        return self
 
 
-class MockSimulationController:
+class SimulationStatus(BaseModel):
+    status: SimulationState
+    trader_count: int = 0
+    seed: int = 0
+    steps_completed: int = 0
+    num_steps: int = 0
+
+
+class SimulationController:
     def __init__(self):
-        self.status = "stopped"
-        self.trader_count = 0
-        self.seed = 0
+        self._simulation: Simulation | None = None
+        self._status: SimulationState = "stopped"
+        self._running = asyncio.Event()
 
-    def get_state(self):
-        return {
-            "status": self.status,
-            "trader_count": self.trader_count,
-            "seed": self.seed,
-        }
+    def get_state(self) -> SimulationStatus:
+        if self._simulation is None:
+            return SimulationStatus(status=self._status)
 
-    def start(self, config):
-        self.status = "running"
-        self.trader_count = config.trader_count
-        self.seed = config.seed
-        return self.get_state()
-
-    def pause(self):
-        self.status = "paused"
-        return self.get_state()
-
-
-controller = MockSimulationController()
-
-
-@app.get("/simulation/status")
-def get_simulation_status():
-    return controller.get_state()
-
-
-@app.post("/simulation/start")
-def start_simulation(config: SimulationConfig):
-    return controller.start(config)
-
-
-@app.post("/simulation/pause")
-def pause_simulation():
-    if controller.status != "running":
-        raise HTTPException(
-            status_code=409,
-            detail="Simulation is not running"
+        return SimulationStatus(
+            status=self._status,
+            trader_count=len(self._simulation.agents),
+            seed=self._simulation.config.seed,
+            steps_completed=len(self._simulation.history),
+            num_steps=self._simulation.config.num_steps,
         )
-    return controller.pause()
+
+    def start(self, config: SimulationStartRequest) -> SimulationStatus:
+        if self._status == "running":
+            raise HTTPException(status_code=409, detail="Simulation is already running")
+
+        self._simulation = Simulation(SimulationConfig(
+            seed=config.seed,
+            num_steps=config.num_steps,
+            num_noise_traders=config.trader_count - config.specified_traders(),
+            num_market_makers=config.num_market_makers,
+            num_momentum_traders=config.num_momentum_traders,
+            num_value_traders=config.num_value_traders,
+        ))
+        self._status = "running"
+        self._running.set()
+        return self.get_state()
+
+    def pause(self) -> SimulationStatus:
+        if self._status != "running":
+            raise HTTPException(status_code=409, detail="Simulation is not running")
+        self._status = "paused"
+        self._running.clear()
+        return self.get_state()
+
+    def resume(self) -> SimulationStatus:
+        if self._status != "paused":
+            raise HTTPException(status_code=409, detail="Simulation is not paused")
+        self._status = "running"
+        self._running.set()
+        return self.get_state()
+
+    def get_results(self) -> SimulationResult:
+        if self._simulation is None:
+            raise HTTPException(status_code=409, detail="Simulation has not started")
+        if self._status == "failed":
+            raise HTTPException(status_code=409, detail="Simulation failed")
+        return self._simulation.result()
+
+    async def advance(self) -> None:
+        # The worker and route handlers share one event loop, so a step finishes
+        # before a control request or a results read can access the simulation.
+        while True:
+            await self._running.wait()
+            await asyncio.sleep(STEP_INTERVAL_SECONDS)
+            simulation = self._simulation
+            if self._status != "running" or simulation is None:
+                continue
+
+            try:
+                simulation.step()
+            except Exception:
+                logger.exception("Simulation step failed")
+                self._status = "failed"
+            else:
+                if len(simulation.history) < simulation.config.num_steps:
+                    continue
+                self._status = "completed"
+            self._running.clear()
+
+
+@asynccontextmanager
+async def simulation_lifespan(app: FastAPI):
+    controller = SimulationController()
+    app.state.simulation_controller = controller
+    worker = asyncio.create_task(controller.advance())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+
+
+@router.get("/status")
+async def get_simulation_status(request: Request) -> SimulationStatus:
+    return request.app.state.simulation_controller.get_state()
+
+
+@router.post("/start")
+async def start_simulation(config: SimulationStartRequest, request: Request) -> SimulationStatus:
+    return request.app.state.simulation_controller.start(config)
+
+
+@router.post("/pause")
+async def pause_simulation(request: Request) -> SimulationStatus:
+    return request.app.state.simulation_controller.pause()
+
+
+@router.post("/resume")
+async def resume_simulation(request: Request) -> SimulationStatus:
+    return request.app.state.simulation_controller.resume()
+
+
+@router.get("/results")
+async def get_simulation_results(request: Request) -> SimulationResult:
+    return request.app.state.simulation_controller.get_results()
+
+
+app = FastAPI(title="Simulation Control API Prototype", lifespan=simulation_lifespan)
+app.include_router(router)

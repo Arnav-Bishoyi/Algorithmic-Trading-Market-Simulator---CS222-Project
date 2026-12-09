@@ -84,8 +84,19 @@ class Simulation:
         return agents
 
     def run(self) -> SimulationResult:
-        for step in range(self.config.num_steps):
-            self._step(step)
+        while self.step():
+            pass
+        return self.result()
+
+    def step(self) -> bool:
+        """Advance one step and return whether the simulation advanced."""
+        step = len(self.history)
+        if step >= self.config.num_steps:
+            return False
+        self._step(step)
+        return True
+
+    def result(self) -> SimulationResult:
         return SimulationResult(self.history, self.trades, self.ledgers)
 
     def _reference_price(self) -> float:
