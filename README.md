@@ -22,9 +22,9 @@ From the repo root:
 docker compose up --build
 ```
 
-Docker Compose starts both the React dashboard and the FastAPI backend. When Vite is ready, open http://localhost:5173, choose the run settings, and select **Start simulation**.
+The first run takes a minute or two while Docker downloads Node and installs the libraries. When you see a Vite "ready" message, open http://localhost:5173 in your browser.
 
-After the first build, `docker compose up` is enough for frontend edits. Rebuild after changing backend code or either service's dependencies.
+After the first build, `docker compose up` is enough. Use `--build` again only when the Dockerfile or `package.json` changes.
 
 ### Stop the app
 Press `Ctrl+C` in the terminal, or run `docker compose down` from the repo root.
@@ -55,15 +55,6 @@ Open the interactive API docs at http://127.0.0.1:8000/docs. A sample request fo
 ```
 
 Use `GET /simulation/status` to track progress and `GET /simulation/results` to read market history, trades, and trader balances as they accumulate. `POST /simulation/pause` and `POST /simulation/resume` control the current run. Starting a new run after pausing or finishing replaces the in-memory results. The `/orders` routes use a separate order book for manually submitted orders.
-
-To run the dashboard without Docker, leave the API running and open a second terminal at the repo root.
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run dev
-```
-
-Vite proxies the dashboard's simulation requests to port 8000. Set `SIMULATION_API_TARGET` when starting Vite if the API runs at a different address. To check a production build, run `npm --prefix frontend run build`.
 
 ## Project structure
 

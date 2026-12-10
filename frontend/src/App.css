@@ -18,76 +18,19 @@
   margin: 0 0 8px;
 }
 
-.run-status,
-.simulation-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+.dashboard-header p {
+  color: var(--text);
+  margin-bottom: 12px;
 }
 
-.status-label {
-  color: var(--text-h);
-  text-transform: capitalize;
-}
-
-.simulation-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 12px 16px;
-  min-width: 0;
-  border: 0;
-  margin: 16px 0;
-  padding: 0;
-}
-
-.simulation-fields label {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.simulation-fields input,
-.simulation-actions button {
-  border: 1px solid var(--border);
+.demo-label {
+  display: inline-block;
+  padding: 6px 12px;
   border-radius: 6px;
-  background: var(--bg);
-  color: var(--text-h);
-  font: inherit;
-  padding: 8px 12px;
-}
-
-.simulation-fields input {
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.simulation-actions button {
-  cursor: pointer;
-}
-
-.simulation-actions .primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
-}
-
-.simulation-actions button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.panel .error {
-  margin: 12px 0 0;
-  color: #b91c1c;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .metrics {
@@ -156,24 +99,28 @@ th {
   font-weight: 600;
 }
 
-caption {
-  color: var(--text);
-  font-size: 14px;
-  padding-bottom: 8px;
-  text-align: left;
+.trade-buy {
+  color: #16a34a;
+  font-weight: 700;
 }
 
-summary {
+.trade-sell {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+
+.comparison p {
+  margin: 0;
+}
+
+.comparison strong {
   color: var(--text-h);
-  cursor: pointer;
-  font-size: 20px;
-  font-weight: 500;
-}
-
-@media (prefers-color-scheme: dark) {
-  .panel .error {
-    color: #fca5a5;
-  }
 }
 
 @media (max-width: 700px) {

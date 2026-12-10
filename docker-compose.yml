@@ -1,17 +1,11 @@
 services:
   frontend:
     build: ./frontend
-    depends_on:
-      - backend
-    environment:
-      SIMULATION_API_TARGET: http://backend:8000
     ports:
       - "5173:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
-  backend:
-    build: ./backend
 
 
 # build: builds the container from the Dockerfile in ./frontend.
