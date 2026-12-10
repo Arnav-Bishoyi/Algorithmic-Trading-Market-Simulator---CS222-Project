@@ -7,17 +7,23 @@ const MarketCharts = lazy(() => import("./MarketCharts"));
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const count = new Intl.NumberFormat("en-US");
 const visibleTrades = 50;
-const fields = [
+const runFields = [
   { name: "num_steps", label: "Steps", initial: 200, min: 1, max: 1000 },
   { name: "seed", label: "Random seed", initial: 42, min: 0, max: Number.MAX_SAFE_INTEGER },
+];
+const agentFields = [
   { name: "noise_traders", label: "Noise traders", initial: 20, min: 0, max: 100 },
   { name: "num_market_makers", label: "Market makers", initial: 3, min: 0, max: 100 },
   { name: "num_momentum_traders", label: "Momentum traders", initial: 5, min: 0, max: 100 },
   { name: "num_value_traders", label: "Value traders", initial: 5, min: 0, max: 100 },
 ];
+const fieldGroups = [
+  { title: "New run settings", layout: "run-fields", fields: runFields },
+  { title: "Agent mix", layout: "agent-fields", fields: agentFields },
+];
 
 function App() {
-  const { status, results, connectionError, commandError, pending, sendCommand } = useSimulation();
+  const { status, results, newTradeCount, connectionError, commandError, pending, sendCommand } = useSimulation();
   const [formError, setFormError] = useState<string | null>(null);
   const running = status?.status === "running";
   const paused = status?.status === "paused";
@@ -25,6 +31,7 @@ function App() {
   const trades = results?.trades ?? [];
   const latest = history.at(-1);
   const tradedShares = history.reduce((total, step) => total + step.volume, 0);
+  const connection = connectionError ? "offline" : status ? "online" : "connecting";
 
   function startRun(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,125 +59,158 @@ function App() {
     <main className="dashboard">
       <header className="dashboard-header">
         <h1>Market Simulator</h1>
+        <span className="connection-status" data-connection={connection}>
+          {connection === "online" ? "API connected" : connection === "offline" ? "API offline" : "Connecting to API"}
+        </span>
       </header>
 
-      <section className="panel">
-        <h2>Simulation controls</h2>
-        <div className="run-status">
-          <strong className="status-label" role="status">
-            {status?.status ?? (connectionError ? "Disconnected" : "Connecting")}
-          </strong>
-          {status && status.num_steps > 0 && (
-            <span>{status.steps_completed} / {status.num_steps} steps</span>
+      <div className="desk-grid">
+        <section className="quote-strip" aria-label="Market metrics">
+          <div className="quote quote-price">
+            <h2>Last price</h2>
+            <strong>{latest ? currency.format(latest.price) : "—"}</strong>
+          </div>
+          <div className="quote">
+            <h2>Bid–ask spread</h2>
+            <strong>{latest?.spread != null ? currency.format(latest.spread) : "—"}</strong>
+          </div>
+          <div className="quote">
+            <h2>Shares traded</h2>
+            <strong>{count.format(tradedShares)}</strong>
+          </div>
+          <div className="quote">
+            <h2>Trades</h2>
+            <strong>{count.format(trades.length)}</strong>
+          </div>
+        </section>
+
+        <aside className="desk-rail" aria-label="Simulation">
+          <section className="panel run-panel" aria-labelledby="controls-title">
+            <header className="panel-heading">
+              <h2 id="controls-title">Simulation controls</h2>
+            </header>
+            <form onSubmit={startRun} onChange={() => setFormError(null)}>
+              {fieldGroups.map(({ title, layout, fields }) => (
+                <fieldset className="simulation-fields" key={title} disabled={!status || running || pending}>
+                  <legend>{title}</legend>
+                  <div className={layout}>
+                    {fields.map(({ name, label, initial, min, max }) => (
+                      <label key={name}>
+                        {label}
+                        <input name={name} type="number" defaultValue={initial} min={min} max={max} step={1} required />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+              <div className="run-progress">
+                <div className="run-status">
+                  <strong className="status-label" data-state={status?.status} role="status">
+                    {status?.status ?? (connectionError ? "Disconnected" : "Connecting")}
+                  </strong>
+                  {status && status.num_steps > 0 && (
+                    <span>{status.steps_completed} / {status.num_steps} steps</span>
+                  )}
+                </div>
+                <progress aria-label="Simulation progress" value={status?.steps_completed ?? 0} max={status?.num_steps || 1} />
+              </div>
+              <div className="simulation-actions">
+                <button type="submit" className="primary" disabled={!status || running || pending}>
+                  {paused || status?.status === "completed" ? "Start new run" : "Start simulation"}
+                </button>
+                <button type="button" disabled={(!running && !paused) || pending} onClick={() => void sendCommand(paused ? "resume" : "pause")}>
+                  {paused ? "Resume" : "Pause"}
+                </button>
+              </div>
+              {connectionError && <p className="error" role="alert">Could not reach the simulation API. Retrying automatically.</p>}
+              {status?.status === "failed" && <p className="error" role="alert">The simulation failed. Start a new run to try again.</p>}
+              {(formError || commandError) && <p className="error" role="alert">{formError ?? commandError}</p>}
+            </form>
+          </section>
+
+          {results && (
+            <details className="panel balance-panel">
+              <summary>Trader balances</summary>
+              <div className="table-container" role="region" aria-label="Trader balances table" tabIndex={0}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Trader</th>
+                      <th scope="col" className="numeric">Cash</th>
+                      <th scope="col" className="numeric">Inventory</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(results.ledgers).map(([trader, balance]) => (
+                      <tr key={trader}>
+                        <td>{trader}</td>
+                        <td className="numeric">{currency.format(balance.cash)}</td>
+                        <td className="numeric">{count.format(balance.inventory)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </aside>
+
+        <div className="chart-stack">
+          {history.length > 0 ? (
+            <Suspense fallback={<p className="panel empty-state">Loading charts…</p>}>
+              <MarketCharts history={history} />
+            </Suspense>
+          ) : (
+            <section className="panel">
+              <header className="panel-heading">
+                <h2>Market price</h2>
+                <span className="panel-meta">USD</span>
+              </header>
+              <p className="empty-state">
+                {running ? "Waiting for the first market step…" : "Start a simulation to plot price, volume, and depth."}
+              </p>
+            </section>
           )}
         </div>
-        {connectionError && <p className="error" role="alert">Could not reach the simulation API. Retrying automatically.</p>}
-        {status?.status === "failed" && <p className="error" role="alert">The simulation failed. Start a new run to try again.</p>}
-        <form onSubmit={startRun} onChange={() => setFormError(null)}>
-          <fieldset className="simulation-fields" disabled={!status || running || pending}>
-            <legend className="visually-hidden">New run settings</legend>
-            {fields.map(({ name, label, initial, min, max }) => (
-              <label key={name}>
-                {label}
-                <input name={name} type="number" defaultValue={initial} min={min} max={max} step={1} required />
-              </label>
-            ))}
-          </fieldset>
-          <div className="simulation-actions">
-            <button type="submit" className="primary" disabled={!status || running || pending}>
-              {paused || status?.status === "completed" ? "Start new run" : "Start simulation"}
-            </button>
-            <button type="button" disabled={(!running && !paused) || pending} onClick={() => void sendCommand(paused ? "resume" : "pause")}>
-              {paused ? "Resume" : "Pause"}
-            </button>
-          </div>
-          {(formError || commandError) && <p className="error" role="alert">{formError ?? commandError}</p>}
-        </form>
-      </section>
 
-      <section className="metrics" aria-label="Market metrics">
-        <div className="metric-card">
-          <h2>Last price</h2>
-          <strong>{latest ? currency.format(latest.price) : "—"}</strong>
-        </div>
-        <div className="metric-card">
-          <h2>Bid–ask spread</h2>
-          <strong>{latest?.spread != null ? currency.format(latest.spread) : "—"}</strong>
-        </div>
-        <div className="metric-card">
-          <h2>Shares traded</h2>
-          <strong>{count.format(tradedShares)}</strong>
-        </div>
-        <div className="metric-card">
-          <h2>Trades</h2>
-          <strong>{count.format(trades.length)}</strong>
-        </div>
-      </section>
-
-      {history.length > 0 && (
-        <Suspense fallback={<p className="panel">Loading charts…</p>}>
-          <MarketCharts history={history} />
-        </Suspense>
-      )}
-
-      <section className="panel">
-        <h2>Trade history</h2>
-        {trades.length === 0 ? <p>No trades yet.</p> : (
-          <div className="table-container">
-            <table>
-              {trades.length > visibleTrades && (
-                <caption>Latest {visibleTrades} of {count.format(trades.length)} trades</caption>
-              )}
-              <thead>
-                <tr>
-                  <th scope="col">Step</th>
-                  <th scope="col">Buy order</th>
-                  <th scope="col">Sell order</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Quantity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trades.slice(-visibleTrades).reverse().map((trade) => (
-                  <tr key={`${trade.buy_order_id}-${trade.sell_order_id}`}>
-                    <td>{trade.timestamp}</td>
-                    <td>{trade.buy_order_id}</td>
-                    <td>{trade.sell_order_id}</td>
-                    <td>{currency.format(trade.price)}</td>
-                    <td>{count.format(trade.quantity)}</td>
+        <section className="panel trade-panel" aria-labelledby="trades-title">
+          <header className="panel-heading">
+            <h2 id="trades-title">Trade history</h2>
+            {trades.length > visibleTrades && (
+              <span className="panel-meta">Latest {visibleTrades} of {count.format(trades.length)}</span>
+            )}
+          </header>
+          {trades.length === 0 ? <p className="empty-state">No trades yet.</p> : (
+            <div className="table-container" role="region" aria-label="Recent trades" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Step</th>
+                    <th scope="col">Buy order</th>
+                    <th scope="col">Sell order</th>
+                    <th scope="col" className="numeric">Price</th>
+                    <th scope="col" className="numeric">Quantity</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {results && (
-        <details className="panel">
-          <summary>Trader balances</summary>
-          <div className="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Trader</th>
-                  <th scope="col">Cash</th>
-                  <th scope="col">Inventory</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(results.ledgers).map(([trader, balance]) => (
-                  <tr key={trader}>
-                    <td>{trader}</td>
-                    <td>{currency.format(balance.cash)}</td>
-                    <td>{count.format(balance.inventory)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+                </thead>
+                <tbody>
+                  {trades.slice(-visibleTrades).reverse().map((trade, index) => (
+                    <tr
+                      key={`${trade.buy_order_id}-${trade.sell_order_id}`}
+                      className={index < Math.min(newTradeCount, 5) ? "new-trade" : undefined}
+                    >
+                      <td>{trade.timestamp}</td>
+                      <td>{trade.buy_order_id}</td>
+                      <td>{trade.sell_order_id}</td>
+                      <td className="numeric">{currency.format(trade.price)}</td>
+                      <td className="numeric">{count.format(trade.quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

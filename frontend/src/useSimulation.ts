@@ -45,6 +45,11 @@ type SimulationResults = {
   ledgers: Record<string, { cash: number; inventory: number }>;
 };
 
+type ResultsUpdate = {
+  results: SimulationResults;
+  newTradeCount: number;
+};
+
 async function apiRequest<T>(endpoint: string, options: RequestInit): Promise<T> {
   const response = await fetch(`./api/simulation/${endpoint}`, {
     cache: "no-store",
@@ -62,7 +67,7 @@ async function apiRequest<T>(endpoint: string, options: RequestInit): Promise<T>
 
 export function useSimulation() {
   const [status, setStatus] = useState<SimulationStatus | null>(null);
-  const [results, setResults] = useState<SimulationResults | null>(null);
+  const [update, setUpdate] = useState<ResultsUpdate | null>(null);
   const [connectionError, setConnectionError] = useState(false);
   const [commandError, setCommandError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -82,12 +87,15 @@ export function useSimulation() {
 
         const key = JSON.stringify(nextStatus);
         if (nextStatus.status === "stopped" || nextStatus.status === "failed") {
-          setResults(null);
+          setUpdate(null);
           lastResultsKey.current = null;
         } else if (key !== lastResultsKey.current) {
           const nextResults = await apiRequest<SimulationResults>("results", { signal: request.signal });
           if (request.signal.aborted) return;
-          setResults(nextResults);
+          setUpdate((previous) => ({
+            results: nextResults,
+            newTradeCount: previous ? Math.max(0, nextResults.trades.length - previous.results.trades.length) : 0,
+          }));
           lastResultsKey.current = key;
         }
         setConnectionError(false);
@@ -127,7 +135,7 @@ export function useSimulation() {
       if (request.signal.aborted) return;
       if (command === "start") {
         lastResultsKey.current = null;
-        setResults(null);
+        setUpdate(null);
       }
       setStatus(nextStatus);
       setConnectionError(false);
@@ -143,5 +151,13 @@ export function useSimulation() {
     }
   }
 
-  return { status, results, connectionError, commandError, pending, sendCommand };
+  return {
+    status,
+    results: update?.results ?? null,
+    newTradeCount: update?.newTradeCount ?? 0,
+    connectionError,
+    commandError,
+    pending,
+    sendCommand,
+  };
 }

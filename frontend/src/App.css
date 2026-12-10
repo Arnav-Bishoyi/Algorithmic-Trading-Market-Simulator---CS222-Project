@@ -1,191 +1,502 @@
-
 .dashboard {
-  width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 32px;
-  box-sizing: border-box;
-  text-align: left;
+  max-width: 1536px;
+  margin-inline: auto;
+  padding: 26px clamp(14px, 3vw, 40px) 42px;
 }
 
 .dashboard-header {
-  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 }
 
 .dashboard-header h1 {
-  font-size: 32px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: clamp(24px, 3vw, 36px);
   font-weight: 700;
-  margin: 0 0 8px;
+  line-height: 1;
 }
 
-.run-status,
-.simulation-actions {
+.dashboard-header h1::before {
+  content: "";
+  width: 3px;
+  height: 0.75em;
+  background: var(--price);
+}
+
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font: 400 11px/1.3 var(--mono);
+  white-space: nowrap;
+}
+
+.connection-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+
+.connection-status[data-connection="online"]::before {
+  background: var(--bid);
+}
+
+.connection-status[data-connection="offline"]::before {
+  background: var(--ask);
+}
+
+.desk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
+  grid-template-areas:
+    "quotes rail"
+    "charts rail"
+    "trades rail";
+  gap: 14px;
+  align-items: start;
+}
+
+.quote-strip {
+  grid-area: quotes;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.quote {
+  min-width: 0;
+  padding: 11px 15px 13px;
+}
+
+.quote + .quote {
+  border-left: 1px solid var(--border);
+}
+
+.quote-price {
+  border-top: 2px solid var(--price);
+  padding-top: 9px;
+}
+
+.quote h2 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.quote strong {
+  display: block;
+  margin-top: 4px;
+  font: 600 clamp(16px, 2.1vw, 27px)/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-price strong {
+  color: var(--price);
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.panel-heading,
+.balance-panel summary {
+  min-height: 43px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+
+.panel-heading h2,
+.balance-panel summary {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.panel-meta {
+  color: var(--muted);
+  font: 400 11px/1.4 var(--mono);
+}
+
+.chart-stack,
+.desk-rail {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.chart-stack {
+  grid-area: charts;
+}
+
+.desk-rail {
+  grid-area: rail;
+}
+
+.chart-viewport {
+  min-width: 0;
+  padding: 2px 9px 5px;
+}
+
+.price-chart {
+  height: clamp(265px, 29vw, 390px);
+}
+
+.activity-chart {
+  height: 222px;
+}
+
+.series-key {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  gap: 7px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font: 400 11px/1.3 var(--mono);
 }
 
-.status-label {
-  color: var(--text-h);
-  text-transform: capitalize;
+.series-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.series-key li::before {
+  content: "";
+  width: 10px;
+  border-top: 2px solid var(--series-color);
+}
+
+.volume-key {
+  --series-color: var(--volume);
+}
+
+.bid-key {
+  --series-color: var(--bid);
+}
+
+.ask-key {
+  --series-color: var(--ask);
+}
+
+.series-key .ask-key::before {
+  border-top-style: dashed;
+}
+
+.empty-state {
+  padding: 15px;
+  color: var(--muted);
+}
+
+.chart-stack .empty-state {
+  display: grid;
+  min-height: 205px;
+  place-items: center;
+  text-align: center;
+}
+
+.run-panel form {
+  padding: 13px 14px 15px;
 }
 
 .simulation-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 12px 16px;
   min-width: 0;
-  border: 0;
-  margin: 16px 0;
+  margin: 0 0 16px;
   padding: 0;
+  border: 0;
+}
+
+.simulation-fields legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.run-fields,
+.agent-fields {
+  display: grid;
+  gap: 7px 10px;
+}
+
+.run-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .simulation-fields label {
   display: grid;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
   font-size: 14px;
 }
 
-.simulation-fields input,
-.simulation-actions button {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text-h);
-  font: inherit;
-  padding: 8px 12px;
+.agent-fields label {
+  grid-template-columns: minmax(0, 1fr) 76px;
 }
 
 .simulation-fields input {
-  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--input);
+  color: var(--ink);
+  font: 400 13px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-fields input {
+  text-align: right;
+}
+
+.simulation-fields input:disabled {
+  color: var(--muted);
+}
+
+.run-progress {
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.run-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font: 400 11px/1.4 var(--mono);
+}
+
+.status-label {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status-label[data-state="running"],
+.status-label[data-state="completed"] {
+  color: var(--bid);
+}
+
+.status-label[data-state="paused"] {
+  color: var(--volume);
+}
+
+.status-label[data-state="failed"] {
+  color: var(--ask);
+}
+
+.run-progress progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 8px 0 12px;
+  border: 0;
+  background: var(--border);
+  accent-color: var(--price);
+}
+
+.run-progress progress::-webkit-progress-bar {
+  background: var(--border);
+}
+
+.run-progress progress::-webkit-progress-value {
+  background: var(--price);
+}
+
+.run-progress progress::-moz-progress-bar {
+  background: var(--price);
+}
+
+.simulation-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 7px;
 }
 
 .simulation-actions button {
+  min-height: 35px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-weight: 600;
   cursor: pointer;
 }
 
 .simulation-actions .primary {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  background: var(--price);
+  border-color: var(--price);
+  color: var(--desk);
+}
+
+.simulation-actions button:hover:not(:disabled) {
+  filter: brightness(1.12);
 }
 
 .simulation-actions button:disabled {
-  cursor: default;
   opacity: 0.55;
+  cursor: default;
 }
 
-.panel .error {
-  margin: 12px 0 0;
-  color: #b91c1c;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.metric-card,
-.panel {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-}
-
-.metric-card h2 {
+.error {
+  margin-top: 9px;
+  color: var(--ask);
   font-size: 14px;
-  color: var(--text);
-  margin: 0 0 12px;
 }
 
-.metric-card strong {
-  font-size: 26px;
-  color: var(--text-h);
-}
-
-.panel {
-  margin-bottom: 24px;
-}
-
-.panel h2 {
-  font-size: 20px;
-  margin: 0 0 8px;
-}
-
-.panel > p {
-  margin-bottom: 20px;
-}
-
-.chart-container {
-  width: 100%;
-  height: 320px;
-  margin-top: 20px;
+.trade-panel {
+  grid-area: trades;
 }
 
 .table-container {
-  overflow-x: auto;
+  max-height: 286px;
+  overflow: auto;
+  scrollbar-color: var(--border) transparent;
+}
+
+.table-container:focus-visible {
+  outline-offset: -2px;
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 7px 13px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
   text-align: left;
 }
 
 th {
-  font-size: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 600;
 }
 
-caption {
-  color: var(--text);
-  font-size: 14px;
-  padding-bottom: 8px;
-  text-align: left;
+td {
+  font: 400 12px/1.4 var(--mono);
 }
 
-summary {
-  color: var(--text-h);
+.numeric {
+  text-align: right;
+}
+
+tbody tr:hover {
+  background: var(--surface-raised);
+}
+
+.new-trade {
+  animation: trade-arrival 700ms ease-out;
+}
+
+@keyframes trade-arrival {
+  from { background: var(--trade-flash); }
+  to { background: transparent; }
+}
+
+.balance-panel summary {
   cursor: pointer;
-  font-size: 20px;
-  font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
-  .panel .error {
-    color: #fca5a5;
+.balance-panel:not([open]) summary {
+  border-bottom-color: transparent;
+}
+
+.balance-panel summary::marker {
+  color: var(--muted);
+}
+
+.balance-panel .table-container {
+  max-height: 230px;
+}
+
+@media (max-width: 820px) {
+  .desk-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "quotes" "rail" "charts" "trades";
+  }
+
+  .agent-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 480px) {
   .dashboard {
-    padding: 16px;
+    padding-top: 17px;
   }
 
-  .metrics {
+  .quote-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dashboard-header h1 {
-    font-size: 26px;
+  .quote {
+    padding-inline: 11px;
+  }
+
+  .quote:nth-child(3) {
+    border-left: 0;
+  }
+
+  .quote:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .agent-fields label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agent-fields input {
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-trade {
+    animation: none;
   }
 }
