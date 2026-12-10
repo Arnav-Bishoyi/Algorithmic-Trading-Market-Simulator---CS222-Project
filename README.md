@@ -32,6 +32,30 @@ Press `Ctrl+C` in the terminal, or run `docker compose down` from the repo root.
 ### Hot reload
 Code edits in `frontend/src/` appear in the browser automatically while the app is running.
 
+## Run the market simulation API
+
+From the repo root, install the backend dependencies and start the FastAPI app.
+
+```sh
+python -m pip install -r backend/requirements.txt
+python -m uvicorn api_prototype:app --app-dir backend
+```
+
+Open the interactive API docs at http://127.0.0.1:8000/docs. A sample request for `POST /simulation/start` runs 200 steps with 20 noise traders, 3 market makers, 5 momentum traders, and 5 value traders.
+
+```json
+{
+  "trader_count": 33,
+  "seed": 42,
+  "num_steps": 200,
+  "num_market_makers": 3,
+  "num_momentum_traders": 5,
+  "num_value_traders": 5
+}
+```
+
+Use `GET /simulation/status` to track progress and `GET /simulation/results` to read market history, trades, and trader balances as they accumulate. `POST /simulation/pause` and `POST /simulation/resume` control the current run. Starting a new run after pausing or finishing replaces the in-memory results. The `/orders` routes use a separate order book for manually submitted orders.
+
 ## Project structure
 
 ```

@@ -6,8 +6,10 @@ from pydantic import BaseModel, Field
 
 from simulation.order import Order as SimulationOrder, Side
 from simulation.order_book import OrderBook
+from simulation_control_prototype import router as simulation_router, simulation_lifespan
 
-app = FastAPI(title="Stock Exchange API Prototype")
+app = FastAPI(title="Stock Exchange API Prototype", lifespan=simulation_lifespan)
+app.include_router(simulation_router)
 
 
 class Order(BaseModel):
