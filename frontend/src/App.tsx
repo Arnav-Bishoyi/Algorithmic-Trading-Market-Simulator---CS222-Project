@@ -6,6 +6,7 @@ import "./App.css";
 const MarketCharts = lazy(() => import("./MarketCharts"));
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const count = new Intl.NumberFormat("en-US");
+const formatPrice = (value: number | null | undefined) => value == null ? "—" : currency.format(value);
 const visibleTrades = 50;
 const runFields = [
   { name: "num_steps", label: "Steps", initial: 200, min: 1, max: 1000 },
@@ -68,11 +69,19 @@ function App() {
         <section className="quote-strip" aria-label="Market metrics">
           <div className="quote quote-price">
             <h2>Last price</h2>
-            <strong>{latest ? currency.format(latest.price) : "—"}</strong>
+            <strong>{formatPrice(latest?.price)}</strong>
           </div>
-          <div className="quote">
+          <div className="quote quote-bid">
+            <h2>Best bid</h2>
+            <strong>{formatPrice(latest?.best_bid)}</strong>
+          </div>
+          <div className="quote quote-ask">
+            <h2>Best ask</h2>
+            <strong>{formatPrice(latest?.best_ask)}</strong>
+          </div>
+          <div className="quote quote-spread">
             <h2>Bid–ask spread</h2>
-            <strong>{latest?.spread != null ? currency.format(latest.spread) : "—"}</strong>
+            <strong>{formatPrice(latest?.spread)}</strong>
           </div>
           <div className="quote">
             <h2>Shares traded</h2>
