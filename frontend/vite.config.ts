@@ -6,6 +6,7 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   server: {
+    allowedHosts: ['jupyter.ncsa.illinois.edu'],
     proxy: {
       '/api/simulation': {
         target: env.SIMULATION_API_TARGET ?? 'http://127.0.0.1:8000',

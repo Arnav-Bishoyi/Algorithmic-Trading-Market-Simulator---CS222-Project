@@ -4,6 +4,7 @@ type SimulationState = "stopped" | "running" | "paused" | "completed" | "failed"
 type SimulationCommand = "start" | "pause" | "resume";
 
 export type SimulationConfig = {
+  symbol?: string;
   trader_count: number;
   seed: number;
   num_steps: number;
@@ -14,6 +15,7 @@ export type SimulationConfig = {
 
 type SimulationStatus = {
   status: SimulationState;
+  starting_quote?: { symbol: string; price: number; as_of: string };
   trader_count: number;
   seed: number;
   steps_completed: number;
@@ -70,7 +72,7 @@ export function useSimulation() {
   const [update, setUpdate] = useState<ResultsUpdate | null>(null);
   const [connectionError, setConnectionError] = useState(false);
   const [commandError, setCommandError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pendingCommand, setPendingCommand] = useState<SimulationCommand | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const lastResultsKey = useRef<string | null>(null);
 
@@ -116,11 +118,11 @@ export function useSimulation() {
   }, []);
 
   async function sendCommand(command: SimulationCommand, config?: SimulationConfig) {
-    if (pending) return;
+    if (pendingCommand) return;
     activeRequest.current?.abort();
     const request = new AbortController();
     activeRequest.current = request;
-    setPending(true);
+    setPendingCommand(command);
     setCommandError(null);
 
     try {
@@ -146,7 +148,7 @@ export function useSimulation() {
     } finally {
       if (activeRequest.current === request) {
         activeRequest.current = null;
-        setPending(false);
+        setPendingCommand(null);
       }
     }
   }
@@ -157,7 +159,8 @@ export function useSimulation() {
     newTradeCount: update?.newTradeCount ?? 0,
     connectionError,
     commandError,
-    pending,
+    pending: pendingCommand !== null,
+    starting: pendingCommand === "start",
     sendCommand,
   };
 }
