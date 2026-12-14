@@ -9,7 +9,6 @@
 - Raju Arisetty
 
 
-
 ## Running the project
 
 ### Start with Docker Compose
@@ -51,9 +50,19 @@ This simulator lets you explore how different trading strategies interact on a s
 
 Use the dashboard to change the mix of traders and see how prices, trading volume, and the bid–ask spread evolve. For example, repeat a run with the same random seed and replace a few noise traders with market makers. Compare the spread and the number of shares available to buy or sell across the two runs.
 
+![Market Simulator dashboard showing Apple (AAPL) price, volume, and order book depth over 1,000 simulated steps](docs/images/dashboard.png)
+
+*This is the first version of the dashboard, with more improvements to come.*
+
 ## Running a simulation
 
-Choose **1–1,000 steps** and **1–100 traders** across all four types. The dashboard starts with a random seed of `42`. Use the same seed and settings to repeat a run.
+Under **Starting price**, keep **Fixed · $100.00** for an offline run or choose Apple (AAPL), Microsoft (MSFT), NVIDIA (NVDA), Tesla (TSLA), or Amazon (AMZN).
+
+For a stock, the backend requests the latest regular-session USD quote from Yahoo Finance when you start the run. Quotes may be delayed and can come from the previous trading session. The dashboard shows the ticker, starting price, and quote time. After that, simulated traders determine every price. Pausing and resuming keeps the same starting quote.
+
+Stock lookups require internet access and no API key. The backend caches each quote for 60 seconds. If a lookup fails, your previous run stays available. Retry or choose the fixed price.
+
+Choose **1–1,000 steps** and **1–100 traders** across all four types. The dashboard starts with a random seed of `42`. To reproduce a run, use the same seed, starting price, and trader settings.
 
 | Trader type | Default count | Behavior |
 | --- | ---: | --- |
@@ -75,7 +84,7 @@ The API waits 50 milliseconds before each step. A default run takes at least 10 
 ### Reading the dashboard
 
 - **Best bid** is the highest open buy price. **Best ask** is the lowest open sell price. The **bid–ask spread** is the ask minus the bid. A dash means the quote or spread is unavailable.
-- **Market price** tracks the last trade price, starting from $100. Hover over the chart to inspect a step.
+- **Market price** tracks the last simulated trade price at the end of each step. Hover over the chart to inspect a step.
 - **Volume and depth** shows shares traded during each step and shares still waiting to buy or sell at the end of that step. **Shares traded** at the top totals volume across the entire run.
 - **Trade history** shows the latest 50 trades, newest first. Expand **Trader balances** to see each trader's cash and inventory.
 
@@ -95,6 +104,8 @@ To reproduce the dashboard defaults, send this JSON body to `POST /simulation/st
   "num_value_traders": 5
 }
 ```
+
+For a stock simulation, add `"symbol": "AAPL"` to the request body. The start, status, pause, and resume responses include `starting_quote` with the symbol, price in USD, and UTC timestamp (`as_of`). Omit `symbol` for the fixed $100 starting price.
 
 | Endpoint | Purpose |
 | --- | --- |

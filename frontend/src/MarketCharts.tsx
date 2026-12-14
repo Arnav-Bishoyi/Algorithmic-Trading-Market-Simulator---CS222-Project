@@ -61,7 +61,7 @@ function PriceCrosshair() {
   );
 }
 
-export default function MarketCharts({ history }: { history: MarketStep[] }) {
+export default function MarketCharts({ history, priceTitle }: { history: MarketStep[]; priceTitle: string }) {
   const last = history.at(-1);
   if (!last) return null;
 
@@ -77,12 +77,12 @@ export default function MarketCharts({ history }: { history: MarketStep[] }) {
     <>
       <section className="panel" aria-labelledby="price-title">
         <header className="panel-heading">
-          <h2 id="price-title">Market price</h2>
+          <h2 id="price-title">{priceTitle}</h2>
           <span className="panel-meta">USD</span>
         </header>
         <div className="chart-viewport price-chart">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <AreaChart data={history} margin={chartMargin} title="Market price by simulation step">
+            <AreaChart data={history} margin={chartMargin} title={`${priceTitle} by simulation step`}>
               <defs>
                 <linearGradient id="price-area-fill" x1="0" x2="0" y1="0" y2="1">
                   <stop offset="0%" stopColor="var(--price)" stopOpacity={0.18} />

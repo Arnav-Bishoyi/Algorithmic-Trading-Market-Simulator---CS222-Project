@@ -6,6 +6,7 @@
 
 .dashboard-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -28,6 +29,19 @@
   width: 3px;
   height: 0.75em;
   background: var(--price);
+}
+
+.run-quote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 9px;
+  color: var(--muted);
+  font: 400 12px/1.4 var(--mono);
+}
+
+.run-quote strong {
+  color: var(--price);
 }
 
 .connection-status {
@@ -267,7 +281,18 @@
   grid-template-columns: minmax(0, 1fr) 76px;
 }
 
-.simulation-fields input {
+.stock-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.stock-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.simulation-fields input,
+.simulation-fields select {
   width: 100%;
   min-width: 0;
   padding: 6px 7px;
@@ -283,7 +308,8 @@
   text-align: right;
 }
 
-.simulation-fields input:disabled {
+.simulation-fields input:disabled,
+.simulation-fields select:disabled {
   color: var(--muted);
 }
 

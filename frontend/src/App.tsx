@@ -8,6 +8,16 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 const count = new Intl.NumberFormat("en-US");
 const formatPrice = (value: number | null | undefined) => value == null ? "—" : currency.format(value);
 const visibleTrades = 50;
+const stocks = [
+  ["AAPL", "Apple"],
+  ["MSFT", "Microsoft"],
+  ["NVDA", "NVIDIA"],
+  ["TSLA", "Tesla"],
+  ["AMZN", "Amazon"],
+];
+const quoteTime = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+});
 const runFields = [
   { name: "num_steps", label: "Steps", initial: 200, min: 1, max: 1000 },
   { name: "seed", label: "Random seed", initial: 42, min: 0, max: Number.MAX_SAFE_INTEGER },
@@ -24,8 +34,14 @@ const fieldGroups = [
 ];
 
 function App() {
-  const { status, results, newTradeCount, connectionError, commandError, pending, sendCommand } = useSimulation();
+  const { status, results, newTradeCount, connectionError, commandError, pending, starting, sendCommand } = useSimulation();
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedSymbol, setSelectedSymbol] = useState<string>();
+  const quote = status?.starting_quote;
+  const symbol = selectedSymbol ?? quote?.symbol ?? "";
+  const chartSymbol = status?.status === "stopped" ? symbol : quote?.symbol;
+  const company = stocks.find(([ticker]) => ticker === chartSymbol)?.[1];
+  const priceTitle = company ? `${company} (${chartSymbol}) · Market price` : "Market price";
   const running = status?.status === "running";
   const paused = status?.status === "paused";
   const history = results?.history ?? [];
@@ -47,6 +63,7 @@ function App() {
     }
     setFormError(null);
     void sendCommand("start", {
+      symbol: symbol || undefined,
       trader_count,
       seed: Number(form.get("seed")),
       num_steps: Number(form.get("num_steps")),
@@ -59,7 +76,16 @@ function App() {
   return (
     <main className="dashboard">
       <header className="dashboard-header">
-        <h1>Market Simulator</h1>
+        <div>
+          <h1>Market Simulator</h1>
+          {quote && (
+            <p className="run-quote">
+              <strong>{quote.symbol} simulation</strong>
+              <span>Started at {formatPrice(quote.price)}</span>
+              <span>Yahoo Finance · <time dateTime={quote.as_of}>{quoteTime.format(new Date(quote.as_of))}</time></span>
+            </p>
+          )}
+        </div>
         <span className="connection-status" data-connection={connection}>
           {connection === "online" ? "API connected" : connection === "offline" ? "API offline" : "Connecting to API"}
         </span>
@@ -69,7 +95,7 @@ function App() {
         <section className="quote-strip" aria-label="Market metrics">
           <div className="quote quote-price">
             <h2>Last price</h2>
-            <strong>{formatPrice(latest?.price)}</strong>
+            <strong>{formatPrice(latest?.price ?? quote?.price)}</strong>
           </div>
           <div className="quote quote-bid">
             <h2>Best bid</h2>
@@ -103,6 +129,20 @@ function App() {
                 <fieldset className="simulation-fields" key={title} disabled={!status || running || pending}>
                   <legend>{title}</legend>
                   <div className={layout}>
+                    {layout === "run-fields" && (
+                      <label className="stock-field">
+                        Starting price
+                        <select name="symbol" value={symbol} onChange={(event) => setSelectedSymbol(event.target.value)}>
+                          <option value="">Fixed · $100.00</option>
+                          {stocks.map(([ticker, company]) => (
+                            <option key={ticker} value={ticker}>{ticker} · {company}</option>
+                          ))}
+                        </select>
+                        {symbol && (
+                          <span className="stock-hint">The latest regular-session quote may be delayed. Traders simulate all later prices.</span>
+                        )}
+                      </label>
+                    )}
                     {fields.map(({ name, label, initial, min, max }) => (
                       <label key={name}>
                         {label}
@@ -125,7 +165,7 @@ function App() {
               </div>
               <div className="simulation-actions">
                 <button type="submit" className="primary" disabled={!status || running || pending}>
-                  {paused || status?.status === "completed" ? "Start new run" : "Start simulation"}
+                  {starting && symbol ? "Fetching quote…" : paused || status?.status === "completed" ? "Start new run" : "Start simulation"}
                 </button>
                 <button type="button" disabled={(!running && !paused) || pending} onClick={() => void sendCommand(paused ? "resume" : "pause")}>
                   {paused ? "Resume" : "Pause"}
@@ -167,12 +207,12 @@ function App() {
         <div className="chart-stack">
           {history.length > 0 ? (
             <Suspense fallback={<p className="panel empty-state">Loading charts…</p>}>
-              <MarketCharts history={history} />
+              <MarketCharts history={history} priceTitle={priceTitle} />
             </Suspense>
           ) : (
             <section className="panel">
               <header className="panel-heading">
-                <h2>Market price</h2>
+                <h2>{priceTitle}</h2>
                 <span className="panel-meta">USD</span>
               </header>
               <p className="empty-state">
