@@ -10,13 +10,12 @@ CS 222, Fall 2026, Team 103.
 
 ## Team
 
-| Member | NetID | Role |
-| --- | --- | --- |
-| Arnav Bishoyi | bishoyi2 | FastAPI order and simulation-control API, stock quote service, connecting the dashboard to the API, dashboard redesign |
-| Raju Arisetty | rajua2 | Repository and Docker setup, initial React app, orders and order book, the four trader types, simulation loop, engine tests |
-| Aaron Varghese | aaronv3 | First dashboard (backtest view with Recharts on sample data), code review |
-| Ashwin Priyadarshi | ashwinp4 | Project proposal, data source research, backtesting engine design, code review |
-
+| Member | NetID | Area | Work |
+| --- | --- | --- | --- |
+| Arnav Bishoyi | bishoyi2 | API and integration | Order and simulation-control API, stock quote service, connected the dashboard to the API, dashboard redesign |
+| Raju Arisetty | rajua2 | Simulation engine | Order book, four trader types, simulation loop, engine tests, repository and Docker setup |
+| Aaron Varghese | aaronv3 | Frontend | First dashboard prototype in React and Recharts (metrics, equity curve, trade history), PR reviews |
+| Ashwin Priyadarshi | ashwinp4 | Backtesting and market data | Data source research, backtesting engine design, README architecture and team sections, final presentation slides |
 
 ## Running the project
 
