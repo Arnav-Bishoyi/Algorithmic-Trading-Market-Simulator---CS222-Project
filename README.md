@@ -128,7 +128,7 @@ Working: the order book, all four trader types, the simulation loop, the simulat
 
 Not finished:
 
-- **Backtesting engine.** `backend/backtesting/` is empty. The plan is in [docs/backtesting-design.md](docs/backtesting-design.md).
+- **Backtesting engine.** `backend/backtesting/` is empty. See the [implementation plan](docs/backtesting-plan.md) and [initial design](docs/backtesting-design.md).
 - **Strategies.** `backend/strategies/` is empty. The next step is letting a user's strategy trade as one more agent.
 - **Manual orders.** `POST /orders` uses its own order book and has no effect on the simulation.
 - **Saved runs.** Results live in memory and are cleared when the backend restarts.
