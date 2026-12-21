@@ -119,16 +119,39 @@ Simulation engine                                  StockQuotes ──► Yahoo F
 | Order book | `backend/simulation/order_book.py` | Matches orders by best price, then earliest time. Handles partial fills and cancels. | The simulation loop and the agents. | Python, sortedcontainers |
 | Agents and simulation loop | `backend/simulation/agents.py`, `backend/simulation/simulation.py` | Each step, every trader decides on orders in a shuffled turn order. The loop expires old orders and tracks each trader's cash and shares. | The order book and the API controller. | Python, NumPy |
 | Stock quotes | `backend/stock_quotes.py` | Gets one starting price for AAPL, MSFT, NVDA, TSLA, or AMZN. Nothing is fetched during a run. | The API controller and Yahoo Finance. | Python, httpx |
+| Historical data | `backend/backtesting/data_loader.py` | Loads and validates adjusted daily prices and volume for backtesting. | Yahoo Finance and a local file cache. | Python, yfinance, Pydantic |
 
 The simulation engine has no web code in it, so it can be tested without starting the API. Docker Compose runs two containers: `frontend` (Node.js 22) and `backend` (Python 3.13).
 
+## Load historical prices
+
+The backtesting data loader is available from Python. After installing the backend requirements, run this example from the repository root.
+
+```sh
+PYTHONPATH=backend python - <<'PY'
+from datetime import date
+from backtesting.data_loader import HistoricalDataLoader
+
+history = HistoricalDataLoader().load(
+    "AAPL", date(2021, 1, 1), date(2025, 12, 31), warmup_sessions=50
+)
+print(len(history.warmup), "earlier sessions for the first signal")
+print(len(history.sessions), "sessions to replay")
+print(history.sessions[0])
+PY
+```
+
+Both dates are inclusive. Each session has a date, adjusted open, high, low, close, and volume. Use `history.warmup` only for initial strategy calculations and `history.sessions` for performance reporting. The loader keeps gaps between trading days and raises an error if there are too few earlier sessions.
+
+The first request needs internet access. Completed date ranges are cached under `data/backtesting/` in the working directory. An identical request can reuse that snapshot offline. To refresh it, remove the matching JSON file. Ranges ending today or later in New York time bypass the cache because prices can still change. Keep downloaded data out of Git.
+
 ## Current state and limitations
 
-Working: the order book, all four trader types, the simulation loop, the simulation API, real starting prices for five stocks, and the dashboard. `python -m pytest backend` runs 65 tests.
+The order book, all four trader types, the simulation loop, the simulation API, starting prices for five stocks, the dashboard, and the historical data loader are working.
 
 Not finished:
 
-- **Backtesting engine.** `backend/backtesting/` is empty. See the [implementation plan](docs/backtesting-plan.md) and [initial design](docs/backtesting-design.md).
+- **Backtesting engine.** The loader is ready. Strategy replay, performance metrics, and the dashboard integration are still planned. See the [implementation plan](docs/backtesting-plan.md) and [initial design](docs/backtesting-design.md).
 - **Strategies.** `backend/strategies/` is empty. The next step is letting a user's strategy trade as one more agent.
 - **Manual orders.** `POST /orders` uses its own order book and has no effect on the simulation.
 - **Saved runs.** Results live in memory and are cleared when the backend restarts.
@@ -180,8 +203,8 @@ npm --prefix frontend run build
 ```text
 backend/             FastAPI routes, simulation controls, stock quotes, and tests
 backend/simulation/  Trader strategies, order book, and simulation engine
-backend/tests/       Engine tests
-backend/backtesting/ Planned backtesting engine (empty)
+backend/tests/       Simulation and historical data tests
+backend/backtesting/ Historical data loader and local cache management
 backend/strategies/  Planned strategy library (empty)
 frontend/            React and TypeScript dashboard built with Vite
 docs/                Project documents, research notes, and designs
