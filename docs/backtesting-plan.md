@@ -1,6 +1,6 @@
 # Backtesting engine implementation plan
 
-**Status** — Proposed. This plan builds on the [initial design](backtesting-design.md) and [historical data research](data-sources.md).
+**Status** — Phase 1 is implemented. This plan builds on the [initial design](backtesting-design.md) and [historical data research](data-sources.md).
 
 ## Goal
 
@@ -24,13 +24,13 @@ Daily prices cannot tell us the order queue or the exact price a large trade wou
 
 ### 1. Load and validate historical data
 
-- [ ] Add a historical data provider in `backend/backtesting/data_loader.py`. Start with `yfinance` as proposed in the design and declare the dependency in `backend/requirements.txt`. Keep the existing starting quote service independent.
-- [ ] Normalize each session to a date, adjusted open, high, low, close, and volume. Use consistent adjustments for all prices and avoid crediting dividends a second time.
-- [ ] Fetch enough earlier sessions to calculate the first signal. Keep these warm-up sessions out of reported returns and charts.
-- [ ] Sort by trading date. Reject duplicate dates, invalid prices, empty periods, and insufficient history. Skip market closures without inventing prices.
-- [ ] Cache validated data locally under the ignored `data/` directory. Record the ticker, covered dates, provider, and adjustment settings so a run can reuse the same data.
+- [x] Add a historical data provider in [data_loader.py](../backend/backtesting/data_loader.py). Declare `yfinance` in `backend/requirements.txt` and keep the existing starting quote service independent.
+- [x] Normalize each session to a date, adjusted open, high, low, close, and volume. Use consistent adjustments for all prices and avoid crediting dividends a second time.
+- [x] Fetch enough earlier sessions to calculate the first signal. Return them separately in `history.warmup` so returns and charts can use only `history.sessions`.
+- [x] Sort by trading date. Reject duplicate dates, invalid prices, empty periods, and insufficient history. Skip market closures without inventing prices.
+- [x] Cache validated data locally under the ignored `data/backtesting/` directory. Record the ticker, covered dates, provider, and adjustment settings so a run can reuse the same data.
 
-**Acceptance check** — A fake provider returns unordered sessions spanning a weekend. The loader returns ordered, unique sessions, and a second identical request uses the cache. Automated tests require no network access.
+**Acceptance check** — The [offline tests](../backend/tests/test_data_loader.py) verify that unordered sessions spanning a weekend are returned in order, duplicate dates are rejected, and a second identical request uses the cache. See the [usage example](../README.md#load-historical-prices).
 
 ### 2. Define a reusable strategy interface
 
